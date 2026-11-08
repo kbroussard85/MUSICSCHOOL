@@ -73,7 +73,7 @@ export default function SignupPage() {
       <div className="w-full max-w-lg p-8 cyber-card shadow-2xl relative bg-[#0b0813]/85">
         {/* Logo Header */}
         <div className="text-center mb-6 flex flex-col items-center">
-          <BrandLogo size="lg" />
+          <BrandLogo size="lg" variant="badge" />
           <p className="text-[10px] text-slate-400 mt-4 uppercase tracking-wider">Create your student account & secure your roster spot</p>
         </div>
 

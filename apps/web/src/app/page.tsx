@@ -27,7 +27,7 @@ export default function LandingPage() {
         {/* Logo and Mission Statement Row */}
         <div className="flex flex-col md:flex-row gap-8 items-center justify-between w-full mb-6 max-w-5xl text-left">
           {/* Logo Accent on the left */}
-          <img src="/logo.jpg" alt="Nxt Stage Music Logo" className="h-28 w-auto rounded-xl border border-pink-500/20 object-contain shadow-xl shadow-pink-500/10 shrink-0" />
+          <img src="/logo.png" alt="NXT STAGE MUSIC Logo" className="h-28 md:h-32 w-auto rounded-xl border border-pink-500/20 object-contain shadow-xl shadow-pink-500/15 shrink-0 drop-shadow-[0_0_20px_rgba(236,72,153,0.25)]" />
 
           {/* Motto Block - reduced padding for vertical space saving */}
           <div className="p-6 border-l-4 border-pink-500 bg-[#0b0813]/85 backdrop-blur-md shadow-2xl relative overflow-hidden flex-1 w-full">

@@ -12,7 +12,14 @@
     "build:deps": "npm run build --workspace=@harmony/ui",
     "build:web": "npm run build --workspace=web",
     "build": "npm run build:deps && npm run build:web",
-    "start": "npm run start --workspace=web"
+    "start": "npm run start --workspace=web",
+    "db:generate": "prisma generate --schema=packages/database/prisma/schema.prisma",
+    "db:validate": "prisma validate --schema=packages/database/prisma/schema.prisma",
+    "db:format": "prisma format --schema=packages/database/prisma/schema.prisma",
+    "db:migrate": "prisma migrate dev --schema=packages/database/prisma/schema.prisma",
+    "db:push": "prisma db push --schema=packages/database/prisma/schema.prisma",
+    "db:seed": "npx tsx packages/database/prisma/seed.ts",
+    "db:studio": "prisma studio --schema=packages/database/prisma/schema.prisma"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3"

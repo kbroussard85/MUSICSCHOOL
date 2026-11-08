@@ -5,6 +5,7 @@ import Link from 'next/link';
 
 interface BrandLogoProps {
   size?: 'sm' | 'md' | 'lg';
+  variant?: 'lockup' | 'badge';
   withLink?: boolean;
   className?: string;
   showEqualizer?: boolean;
@@ -12,6 +13,7 @@ interface BrandLogoProps {
 
 export default function BrandLogo({
   size = 'md',
+  variant = 'lockup',
   withLink = true,
   className = '',
   showEqualizer = true,
@@ -20,6 +22,7 @@ export default function BrandLogo({
   const sizeConfig = {
     sm: {
       img: 'h-8 w-8',
+      badge: 'h-14',
       title: 'text-base',
       sub: 'text-[8px] tracking-[0.28em]',
       gap: 'gap-2',
@@ -27,6 +30,7 @@ export default function BrandLogo({
     },
     md: {
       img: 'h-11 w-11',
+      badge: 'h-20',
       title: 'text-xl tracking-wider',
       sub: 'text-[9.5px] tracking-[0.32em]',
       gap: 'gap-3',
@@ -34,12 +38,36 @@ export default function BrandLogo({
     },
     lg: {
       img: 'h-16 w-16 md:h-20 md:w-20',
+      badge: 'h-28 md:h-36',
       title: 'text-3xl md:text-4xl tracking-wider',
       sub: 'text-xs md:text-sm tracking-[0.38em]',
       gap: 'gap-4',
       equalizer: 'h-4',
     },
   }[size];
+
+  // Render standalone high-res graphic badge if requested
+  if (variant === 'badge') {
+    const badgeContent = (
+      <div className={`relative group flex flex-col items-center select-none transition-transform duration-200 ${className}`}>
+        <div className="absolute -inset-3 rounded-2xl bg-gradient-to-r from-pink-500/30 via-purple-500/25 to-cyan-400/30 blur-xl opacity-75 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+        <img
+          src="/logo.png"
+          alt="NXT STAGE MUSIC Logo"
+          className={`${sizeConfig.badge} w-auto object-contain relative z-10 drop-shadow-[0_4px_24px_rgba(236,72,153,0.35)]`}
+        />
+      </div>
+    );
+
+    if (withLink) {
+      return (
+        <Link href="/" className="inline-block shrink-0 focus:outline-none">
+          {badgeContent}
+        </Link>
+      );
+    }
+    return badgeContent;
+  }
 
   const content = (
     <div
@@ -50,7 +78,7 @@ export default function BrandLogo({
         <div className="absolute -inset-1 rounded-xl bg-gradient-to-r from-pink-500/40 via-purple-500/30 to-cyan-400/40 blur-[6px] opacity-70 group-hover:opacity-100 group-hover:blur-[8px] transition-all duration-300" />
         <div className={`relative ${sizeConfig.img} rounded-xl p-[1.5px] bg-gradient-to-br from-pink-500 via-purple-500/60 to-cyan-400/80 shadow-md`}>
           <img
-            src="/logo.jpg"
+            src="/logo-emblem.png"
             alt="NXT STAGE MUSIC Logo"
             className="w-full h-full object-cover rounded-[10px] bg-[#0b0813]"
           />

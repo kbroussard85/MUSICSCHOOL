@@ -40,6 +40,13 @@ export default async function VaultPage({ searchParams }: PageProps) {
     orderBy: { title: 'asc' }
   });
 
+  const songs = await prisma.vaultSong.findMany({
+    orderBy: [
+      { artist: 'asc' },
+      { title: 'asc' }
+    ]
+  });
+
   const formattedItems = items.map(item => ({
     id: item.id,
     title: item.title,
@@ -51,12 +58,27 @@ export default async function VaultPage({ searchParams }: PageProps) {
     description: item.description || ''
   }));
 
-  const isAdminOrDirector = profile.role === 'ADMIN' || profile.role === 'DIRECTOR';
+  const formattedSongs = songs.map(song => ({
+    id: song.id,
+    title: song.title,
+    artist: song.artist,
+    songsterrId: song.songsterrId,
+    songsterrUrl: song.songsterrUrl,
+    youtubeVideoId: song.youtubeVideoId,
+    tempoBpm: song.tempoBpm,
+    tuning: song.tuning,
+    difficulty: song.difficulty,
+    tracks: song.tracks,
+    createdAt: song.createdAt.toISOString()
+  }));
+
+  const isAdminOrDirector = profile.role === 'ADMIN' || profile.role === 'DIRECTOR' || profile.role === 'INSTRUCTOR';
 
   if (isAdminOrDirector) {
     return (
       <VaultAdminClient 
         initialItems={formattedItems}
+        initialSongs={formattedSongs}
         initialSearch={search || ''}
         initialCategory={category || 'all'}
         initialType={type || 'all'}
@@ -67,6 +89,7 @@ export default async function VaultPage({ searchParams }: PageProps) {
   return (
     <VaultPageClient 
       initialItems={formattedItems} 
+      initialSongs={formattedSongs}
       initialSearch={search || ''}
       initialCategory={category || 'all'}
       initialType={type || 'all'}

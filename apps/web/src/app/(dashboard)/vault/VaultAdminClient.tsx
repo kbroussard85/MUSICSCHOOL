@@ -1,6 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import VaultSongList, { VaultSongItem } from '@/components/vault/VaultSongList';
+import VaultPlayerView from '@/components/vault/VaultPlayerView';
+import VaultSongCuratorModal from '@/components/vault/VaultSongCuratorModal';
 
 interface VaultItem {
   id: string;
@@ -15,6 +18,7 @@ interface VaultItem {
 
 interface VaultAdminClientProps {
   initialItems: VaultItem[];
+  initialSongs?: VaultSongItem[];
   initialSearch: string;
   initialCategory: string;
   initialType: string;
@@ -22,10 +26,20 @@ interface VaultAdminClientProps {
 
 export default function VaultAdminClient({ 
   initialItems, 
+  initialSongs = [],
   initialSearch, 
   initialCategory, 
   initialType 
 }: VaultAdminClientProps) {
+  // Mode selection: 'repertoire' (Songsterr & YouTube) or 'media' (Curriculum & masterclasses)
+  const [vaultMode, setVaultMode] = useState<'repertoire' | 'media'>('repertoire');
+
+  // Repertoire Songs State
+  const [songs, setSongs] = useState<VaultSongItem[]>(initialSongs);
+  const [activeSong, setActiveSong] = useState<VaultSongItem | null>(null);
+  const [showSongCurator, setShowSongCurator] = useState(false);
+
+  // Curriculum Media State
   const [items, setItems] = useState<VaultItem[]>(initialItems);
   const [search, setSearch] = useState(initialSearch);
   const [category, setCategory] = useState(initialCategory);
@@ -200,6 +214,28 @@ export default function VaultAdminClient({
     }
   };
 
+  const handleDeleteSong = async (id: string) => {
+    try {
+      const res = await fetch(`/api/vault/songs?id=${id}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setSongs((prev) => prev.filter((s) => s.id !== id));
+        if (activeSong?.id === id) setActiveSong(null);
+      } else {
+        alert('Failed to remove song from repertoire.');
+      }
+    } catch (err) {
+      console.error('Error deleting song:', err);
+      alert('Network error deleting song.');
+    }
+  };
+
+  const handleSongCreated = (newSong: VaultSongItem) => {
+    setSongs((prev) => [newSong, ...prev]);
+    setActiveSong(newSong);
+  };
+
   const categories = [
     { label: 'All Instruments', value: 'all' },
     { label: 'Guitar', value: 'guitar' },
@@ -252,8 +288,69 @@ export default function VaultAdminClient({
         </div>
       </div>
 
-      {/* Filter Toolbar */}
-      <div className="flex flex-col gap-4 bg-[#121722]/30 border border-white/5 p-4">
+      {/* Song Curator Modal */}
+      <VaultSongCuratorModal
+        isOpen={showSongCurator}
+        onClose={() => setShowSongCurator(false)}
+        onSongCreated={handleSongCreated}
+      />
+
+      {/* Mode Switcher Tabs */}
+      <div className="flex flex-wrap items-center gap-3 border-b border-cyan-500/20 pb-4">
+        <button
+          onClick={() => setVaultMode('repertoire')}
+          className={`px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
+            vaultMode === 'repertoire'
+              ? 'bg-gradient-to-r from-pink-500 via-purple-600 to-cyan-400 text-white shadow-lg shadow-pink-500/25 border border-pink-400'
+              : 'bg-[#0f0b1d] text-slate-400 hover:text-white border border-slate-800'
+          }`}
+        >
+          <i className="fa-solid fa-guitar text-xs"></i>
+          <span>Song Repertoire & Tabs ({songs.length})</span>
+        </button>
+
+        <button
+          onClick={() => setVaultMode('media')}
+          className={`px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
+            vaultMode === 'media'
+              ? 'bg-gradient-to-r from-pink-500 via-purple-600 to-cyan-400 text-white shadow-lg shadow-pink-500/25 border border-pink-400'
+              : 'bg-[#0f0b1d] text-slate-400 hover:text-white border border-slate-800'
+          }`}
+        >
+          <i className="fa-solid fa-folder-open text-xs"></i>
+          <span>Media & Masterclass Assets ({items.length})</span>
+        </button>
+      </div>
+
+      {/* Repertoire Song & Practice Engine View */}
+      {vaultMode === 'repertoire' && (
+        <div className="space-y-6">
+          {activeSong && (
+            <VaultPlayerView
+              song={activeSong}
+              onClose={() => setActiveSong(null)}
+            />
+          )}
+
+          <VaultSongList
+            songs={songs}
+            activeSongId={activeSong?.id}
+            onSelectSong={(song) => {
+              setActiveSong(song);
+              window.scrollTo({ top: 100, behavior: 'smooth' });
+            }}
+            canManage={true}
+            onDeleteSong={handleDeleteSong}
+            onOpenCurator={() => setShowSongCurator(true)}
+          />
+        </div>
+      )}
+
+      {/* Media & Curriculum Assets View */}
+      {vaultMode === 'media' && (
+        <>
+          {/* Filter Toolbar */}
+          <div className="flex flex-col gap-4 bg-[#121722]/30 border border-white/5 p-4">
         
         {/* Type selector */}
         <div className="flex flex-wrap gap-2 items-center">
@@ -541,6 +638,8 @@ export default function VaultAdminClient({
           );
         })}
       </div>
+        </>
+      )}
 
     </div>
   );

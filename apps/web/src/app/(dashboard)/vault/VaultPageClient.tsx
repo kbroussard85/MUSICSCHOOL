@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import VaultSongList, { VaultSongItem } from '@/components/vault/VaultSongList';
+import VaultPlayerView from '@/components/vault/VaultPlayerView';
 
 interface VaultItem {
   id: string;
@@ -15,6 +17,7 @@ interface VaultItem {
 
 interface VaultPageClientProps {
   initialItems: VaultItem[];
+  initialSongs?: VaultSongItem[];
   initialSearch: string;
   initialCategory: string;
   initialType: string;
@@ -30,10 +33,19 @@ interface TabMeasure {
 
 export default function VaultPageClient({ 
   initialItems, 
+  initialSongs = [],
   initialSearch, 
   initialCategory, 
   initialType 
 }: VaultPageClientProps) {
+  // Mode selection: 'repertoire' (Songsterr & YouTube) or 'media' (Curriculum & masterclasses)
+  const [vaultMode, setVaultMode] = useState<'repertoire' | 'media'>('repertoire');
+
+  // Repertoire Songs State
+  const [songs, setSongs] = useState<VaultSongItem[]>(initialSongs);
+  const [activeSong, setActiveSong] = useState<VaultSongItem | null>(null);
+
+  // Curriculum Media Filter State
   const [search, setSearch] = useState(initialSearch);
   const [category, setCategory] = useState(initialCategory);
   const [type, setType] = useState(initialType);
@@ -152,8 +164,60 @@ export default function VaultPageClient({
         </form>
       </div>
 
-      {/* Filter Toolbar */}
-      <div className="flex flex-col gap-4 bg-[#121722]/30 border border-white/5 p-4">
+      {/* Mode Switcher Tabs */}
+      <div className="flex flex-wrap items-center gap-3 border-b border-cyan-500/20 pb-4">
+        <button
+          onClick={() => setVaultMode('repertoire')}
+          className={`px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
+            vaultMode === 'repertoire'
+              ? 'bg-gradient-to-r from-pink-500 via-purple-600 to-cyan-400 text-white shadow-lg shadow-pink-500/25 border border-pink-400'
+              : 'bg-[#0f0b1d] text-slate-400 hover:text-white border border-slate-800'
+          }`}
+        >
+          <i className="fa-solid fa-guitar text-xs"></i>
+          <span>Song Repertoire & Tabs ({songs.length})</span>
+        </button>
+
+        <button
+          onClick={() => setVaultMode('media')}
+          className={`px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
+            vaultMode === 'media'
+              ? 'bg-gradient-to-r from-pink-500 via-purple-600 to-cyan-400 text-white shadow-lg shadow-pink-500/25 border border-pink-400'
+              : 'bg-[#0f0b1d] text-slate-400 hover:text-white border border-slate-800'
+          }`}
+        >
+          <i className="fa-solid fa-folder-open text-xs"></i>
+          <span>Curriculum & Media Library ({initialItems.length})</span>
+        </button>
+      </div>
+
+      {/* Repertoire Song & Practice Engine View */}
+      {vaultMode === 'repertoire' && (
+        <div className="space-y-6">
+          {activeSong && (
+            <VaultPlayerView
+              song={activeSong}
+              onClose={() => setActiveSong(null)}
+            />
+          )}
+
+          <VaultSongList
+            songs={songs}
+            activeSongId={activeSong?.id}
+            onSelectSong={(song) => {
+              setActiveSong(song);
+              window.scrollTo({ top: 100, behavior: 'smooth' });
+            }}
+            canManage={false}
+          />
+        </div>
+      )}
+
+      {/* Media & Curriculum Library View */}
+      {vaultMode === 'media' && (
+        <>
+          {/* Filter Toolbar */}
+          <div className="flex flex-col gap-4 bg-[#121722]/30 border border-white/5 p-4">
         
         {/* Type selector */}
         <div className="flex flex-wrap gap-2 items-center">
@@ -397,6 +461,8 @@ export default function VaultPageClient({
 
           </div>
         </div>
+      )}
+        </>
       )}
 
     </div>

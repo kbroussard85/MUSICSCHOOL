@@ -22,7 +22,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md p-8 cyber-card shadow-2xl relative bg-[#0b0813]/85">
         {/* Logo Header */}
         <div className="text-center mb-8 flex flex-col items-center">
-          <BrandLogo size="lg" />
+          <BrandLogo size="lg" variant="badge" />
           <p className="text-[10px] text-slate-400 mt-4 uppercase tracking-wider">Sign in to your learning dashboard portal</p>
         </div>
 

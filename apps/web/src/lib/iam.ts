@@ -10,6 +10,8 @@ export interface IAMProfile {
   name: string;
   role: 'STUDENT' | 'ADMIN' | 'DIRECTOR' | 'INSTRUCTOR';
   hubId: string;
+  hasLutefishDevice?: boolean;
+  lutefishUsername?: string | null;
 }
 
 export async function getIAMProfile(): Promise<IAMProfile | null> {
@@ -65,7 +67,9 @@ export async function getIAMProfile(): Promise<IAMProfile | null> {
         email: staff.email,
         name: staff.name,
         role: staff.role as any,
-        hubId: staff.hubId
+        hubId: staff.hubId,
+        hasLutefishDevice: staff.hasLutefishDevice,
+        lutefishUsername: staff.lutefishUsername
       };
     }
 
@@ -91,7 +95,9 @@ export async function getIAMProfile(): Promise<IAMProfile | null> {
         email: decryptedEmail || email,
         name: student.name,
         role: 'STUDENT',
-        hubId: student.hubId
+        hubId: student.hubId,
+        hasLutefishDevice: student.hasLutefishDevice,
+        lutefishUsername: student.lutefishUsername
       };
     }
 

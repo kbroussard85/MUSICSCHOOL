@@ -8,73 +8,139 @@ generator client {
   provider = "prisma-client-js"
 }
 
+enum StaffRole {
+  DIRECTOR
+  INSTRUCTOR
+  ADMIN
+}
+
+enum LessonStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELED
+  RESCHEDULED
+  NO_SHOW
+}
+
+enum LessonType {
+  ONLINE_STANDARD
+  IN_PERSON_UPSELL
+  TRIAL
+  MAKEUP
+}
+
+enum SubscriptionTierType {
+  BASIC_ACCESS
+  LIVE_BAND
+  ONLINE_LESSONS
+  PERFORMANCE_PRO
+}
+
+enum SkillStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  MASTERED
+}
+
+enum CommunicationType {
+  EMAIL
+  SMS
+  PHONE_CALL
+}
+
+enum LeadStatus {
+  INQUIRY_RECEIVED
+  TRIAL_SCHEDULED
+  TRIED_NOT_ENROLLED
+  CONVERTED_ACTIVE
+  WAITLISTED
+}
+
 model Hub {
-  id              String           @id @default(uuid())
-  name            String
-  city            String
-  address         String
-  createdAt       DateTime         @default(now()) @map("created_at")
-  updatedAt       DateTime         @updatedAt @map("updated_at")
-  cohorts         BandCohort[]
-  staff           Staff[]          // Legacy direct relation
-  staffAssignments StaffAssignment[] // Winston multi-tenant assignments
-  students        Student[]
-  spaceRentals    SpaceRentalLog[]
-  venueLeases     VenueLease[]
-  waitlists       Waitlist[]
-  crmLeads        CRMLead[]
+  id                       String                   @id @default(uuid())
+  name                     String
+  city                     String
+  address                  String
+  createdAt                DateTime                 @default(now()) @map("created_at")
+  updatedAt                DateTime                 @updatedAt @map("updated_at")
+  cohorts                  BandCohort[]
+  staff                    Staff[] // Legacy direct relation
+  staffAssignments         StaffAssignment[] // Multi-tenant assignments
+  students                 Student[]
+  privateLessons           PrivateLesson[]
+  instructorAvailabilities InstructorAvailability[]
+  spaceRentals             SpaceRentalLog[]
+  venueLeases              VenueLease[]
+  waitlists                Waitlist[]
+  crmLeads                 CRMLead[]
 
   @@map("hubs")
 }
 
 model Student {
-  id                 String          @id @default(uuid())
-  userId             String          @unique @map("user_id") // Auth0 sub identifier
-  firstName          String          @default("") @map("first_name")
-  lastName           String          @default("") @map("last_name")
-  name               String          // Plain fallback full name
-  emailEncrypted     String          @map("email_encrypted") // Encrypted application-side via AES-256-GCM
-  emailHash          String          @unique @map("email_hash") // Deterministic blind index for fast DB indexing/lookups
-  parentEmailEnc     String?         @map("parent_email_enc") // Encrypted parent email string
-  hubId              String          @map("hub_id")
-  hub                Hub             @relation(fields: [hubId], references: [id])
-  cohortId           String?         @map("cohort_id")
-  cohort             BandCohort?     @relation(fields: [cohortId], references: [id])
-  stripeCustomerId   String?         @unique @map("stripe_customer_id")
-  subscriptionStatus String?         @map("subscription_status")
-  commitmentEndDate  DateTime?       @map("commitment_end_date") // 90-day minimum lock
-  age                Int?            @default(12)
-  instrument         String?         @default("Keyboard")
-  phone              String?         @default("")
+  id                 String                @id @default(uuid())
+  userId             String                @unique @map("user_id") // Auth0 sub identifier
+  firstName          String                @default("") @map("first_name")
+  lastName           String                @default("") @map("last_name")
+  name               String // Plain fallback full name
+  emailEncrypted     String                @map("email_encrypted") // Encrypted application-side via AES-256-GCM
+  emailHash          String                @unique @map("email_hash") // Deterministic blind index for fast DB lookups
+  parentEmailEnc     String?               @map("parent_email_enc") // Encrypted parent email string
+  hubId              String                @map("hub_id")
+  hub                Hub                   @relation(fields: [hubId], references: [id])
+  cohortId           String?               @map("cohort_id")
+  cohort             BandCohort?           @relation(fields: [cohortId], references: [id], onDelete: SetNull)
+  stripeCustomerId   String?               @unique @map("stripe_customer_id")
+  subscriptionTierId String?               @map("subscription_tier_id")
+  subscriptionTier   SubscriptionTier?     @relation(fields: [subscriptionTierId], references: [id], onDelete: SetNull)
+  subscriptionStatus String?               @default("ACTIVE") @map("subscription_status")
+  commitmentEndDate  DateTime?             @map("commitment_end_date") // 90-day minimum lock
+  age                Int?                  @default(12)
+  instrument         String?               @default("Keyboard")
+  phone              String?               @default("")
   practiceLogs       PracticeLog[]
   privateLessons     PrivateLesson[]
   paymentLogs        PaymentLog[]
   attendances        Attendance[]
   bandAssignments    BandMember[]
   masterClasses      MasterClassAttendee[]
-  createdAt          DateTime        @default(now()) @map("created_at")
+  curriculumProgress CurriculumProgress[]
+  hasLutefishDevice  Boolean               @default(false) @map("has_lutefish_device")
+  lutefishUsername   String?               @map("lutefish_username")
+  lutefishVerifiedAt DateTime?             @map("lutefish_verified_at")
+  createdAt          DateTime              @default(now()) @map("created_at")
 
+  @@index([hubId, cohortId])
+  @@index([subscriptionStatus])
+  @@index([subscriptionTierId])
   @@map("students")
 }
 
 model Staff {
-  id              String          @id @default(uuid())
-  userId          String          @unique @map("user_id") // Auth0 sub identifier
-  email           String          @unique
-  name            String
-  firstName       String          @default("") @map("first_name")
-  lastName        String          @default("") @map("last_name")
-  role            String          // "DIRECTOR", "INSTRUCTOR", "ADMIN"
-  hourlyRate      Float           @map("hourly_rate") // $30 for directors, $26 for instructors
-  isActive        Boolean         @default(true) @map("is_active")
-  hubId           String          @map("hub_id")
-  hub             Hub             @relation(fields: [hubId], references: [id])
-  directedCohorts BandCohort[]    @relation("DirectorRelation")
-  givenLessons    PrivateLesson[]
-  assignments     StaffAssignment[]
-  masterClasses   MasterClassInstructor[]
-  createdAt       DateTime        @default(now()) @map("created_at")
+  id                 String                   @id @default(uuid())
+  userId             String                   @unique @map("user_id") // Auth0 sub identifier
+  email              String                   @unique
+  name               String
+  firstName          String                   @default("") @map("first_name")
+  lastName           String                   @default("") @map("last_name")
+  role               StaffRole                @default(INSTRUCTOR)
+  hourlyRate         Float                    @map("hourly_rate") // $30 for directors, $26 for instructors
+  isActive           Boolean                  @default(true) @map("is_active")
+  hubId              String                   @map("hub_id")
+  hub                Hub                      @relation(fields: [hubId], references: [id])
+  directedCohorts    BandCohort[]             @relation("DirectorRelation")
+  givenLessons       PrivateLesson[]
+  assignments        StaffAssignment[]
+  availabilities     InstructorAvailability[]
+  masterClasses      MasterClassInstructor[]
+  verifiedCurriculum CurriculumProgress[]     @relation("VerifiedByStaff")
+  hasLutefishDevice  Boolean                  @default(false) @map("has_lutefish_device")
+  lutefishUsername   String?                  @map("lutefish_username")
+  lutefishVerifiedAt DateTime?                @map("lutefish_verified_at")
+  createdAt          DateTime                 @default(now()) @map("created_at")
 
+  @@index([hubId, role, isActive])
   @@map("staff")
 }
 
@@ -87,16 +153,19 @@ model BandCohort {
   hubId         String        @map("hub_id")
   hub           Hub           @relation(fields: [hubId], references: [id])
   directorId    String?       @map("director_id")
-  director      Staff?        @relation("DirectorRelation", fields: [directorId], references: [id])
+  director      Staff?        @relation("DirectorRelation", fields: [directorId], references: [id], onDelete: SetNull)
   students      Student[]
   attendances   Attendance[]
   members       BandMember[]
   showcaseTheme String?       @map("showcase_theme")
   showcaseVenue String?       @map("showcase_venue")
   showcaseDate  DateTime?     @map("showcase_date")
-  setlistSongs  SetlistSong[]
-  createdAt     DateTime      @default(now()) @map("created_at")
+  setlistSongs      SetlistSong[]
+  rehearsalSessions RehearsalSession[]
+  createdAt         DateTime           @default(now()) @map("created_at")
 
+  @@index([hubId, ageGroup])
+  @@index([directorId])
   @@map("band_cohorts")
 }
 
@@ -109,6 +178,7 @@ model SpaceRentalLog {
   cost        Float    @map("cost") // $40/hour
   createdAt   DateTime @default(now()) @map("created_at")
 
+  @@index([hubId, date])
   @@map("space_rental_logs")
 }
 
@@ -118,63 +188,77 @@ model VenueLease {
   hub       Hub      @relation(fields: [hubId], references: [id])
   name      String   @map("venue_name")
   leaseDate DateTime @map("lease_date")
-  cost      Float    // Sinking fund rent tracking ($1,000–$1,500)
+  cost      Float // Sinking fund rent tracking ($1,000–$1,500)
   createdAt DateTime @default(now()) @map("created_at")
 
+  @@index([hubId, leaseDate])
   @@map("venue_leases")
 }
 
 model PrivateLesson {
-  id              String   @id @default(uuid())
-  studentId       String   @map("student_id")
-  student         Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  instructorId    String   @map("instructor_id")
-  instructor      Staff    @relation(fields: [instructorId], references: [id])
-  scheduledAt     DateTime @map("scheduled_at")
-  durationMinutes Int      @default(45) @map("duration_minutes") // standard 45-min
-  type            String   // "ONLINE_STANDARD" or "IN_PERSON_UPSELL"
-  roomCost        Float?   @map("room_cost") // For Monday-Thursday private lesson upsells ($150/mo)
-  status          String   // "SCHEDULED", "COMPLETED", "CANCELED"
-  isCompleted     Boolean  @default(false) @map("is_completed")
-  createdAt       DateTime @default(now()) @map("created_at")
+  id              String       @id @default(uuid())
+  studentId       String       @map("student_id")
+  student         Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  instructorId    String       @map("instructor_id")
+  instructor      Staff        @relation(fields: [instructorId], references: [id], onDelete: Restrict)
+  hubId           String?      @map("hub_id")
+  hub             Hub?         @relation(fields: [hubId], references: [id], onDelete: SetNull)
+  scheduledAt     DateTime     @map("scheduled_at")
+  durationMinutes Int          @default(45) @map("duration_minutes") // standard 45-min
+  type            LessonType   @default(ONLINE_STANDARD)
+  roomCost        Float?       @map("room_cost") // For Monday-Thursday private lesson upsells ($150/mo)
+  status          LessonStatus @default(SCHEDULED)
+  isCompleted     Boolean      @default(false) @map("is_completed")
+  notes           String?      @db.Text
+  createdAt       DateTime     @default(now()) @map("created_at")
 
+  @@index([instructorId, scheduledAt])
+  @@index([studentId, scheduledAt])
+  @@index([status, scheduledAt])
+  @@index([scheduledAt])
   @@map("private_lessons")
 }
 
 model PaymentLog {
   id              String   @id @default(uuid())
   studentId       String   @map("student_id")
-  student         Student  @relation(fields: [studentId], references: [id])
+  student         Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   stripeInvoiceId String?  @map("stripe_invoice_id")
   amountPaid      Float    @map("amount_paid")
-  status          String   // "PAID", "FAILED", "CHARGED_BACK"
+  status          String // "PAID", "FAILED", "CHARGED_BACK"
   billingDate     DateTime @map("billing_date")
   createdAt       DateTime @default(now()) @map("created_at")
 
+  @@index([studentId, billingDate])
+  @@index([stripeInvoiceId])
   @@map("payment_logs")
 }
 
 model Attendance {
   id            String     @id @default(uuid())
   studentId     String     @map("student_id")
-  student       Student    @relation(fields: [studentId], references: [id])
+  student       Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
   cohortId      String     @map("cohort_id")
-  cohort        BandCohort @relation(fields: [cohortId], references: [id])
+  cohort        BandCohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
   rehearsalDate DateTime   @map("rehearsal_date")
   present       Boolean    @default(true)
   createdAt     DateTime   @default(now()) @map("created_at")
 
+  @@unique([studentId, cohortId, rehearsalDate])
+  @@index([cohortId, rehearsalDate])
+  @@index([studentId, rehearsalDate])
   @@map("attendances")
 }
 
 model PracticeLog {
   id         String   @id @default(uuid())
   studentId  String   @map("student_id")
-  student    Student  @relation(fields: [studentId], references: [id])
-  duration   Float    // duration in hours
-  notes      String   // piece/notes practiced
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  duration   Float // duration in hours
+  notes      String // piece/notes practiced
   dateLogged DateTime @default(now()) @map("date_logged")
 
+  @@index([studentId, dateLogged])
   @@map("practice_logs")
 }
 
@@ -189,15 +273,16 @@ model Waitlist {
   priority     Int      @default(0)
   createdAt    DateTime @default(now()) @map("created_at")
 
+  @@index([hubId, instrument])
   @@map("waitlists")
 }
 
 model StaffAssignment {
-  id        String   @id @default(uuid())
-  staffId   String   @map("staff_id")
-  hubId     String   @map("hub_id")
-  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
-  hub       Hub      @relation(fields: [hubId], references: [id], onDelete: Cascade)
+  id      String @id @default(uuid())
+  staffId String @map("staff_id")
+  hubId   String @map("hub_id")
+  staff   Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  hub     Hub    @relation(fields: [hubId], references: [id], onDelete: Cascade)
 
   @@unique([staffId, hubId])
   @@map("staff_assignments")
@@ -228,6 +313,7 @@ model CRMLead {
   hub                 Hub                @relation(fields: [hubId], references: [id])
   communications      CommunicationLog[]
 
+  @@index([hubId, status])
   @@map("crm_leads")
 }
 
@@ -240,6 +326,7 @@ model CommunicationLog {
   timestamp        DateTime          @default(now())
   lead             CRMLead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
+  @@index([leadId, timestamp])
   @@map("communication_logs")
 }
 
@@ -252,6 +339,7 @@ model MasterClass {
   instructors     MasterClassInstructor[]
   attendees       MasterClassAttendee[]
 
+  @@index([scheduledAt])
   @@map("master_classes")
 }
 
@@ -278,45 +366,33 @@ model MasterClassAttendee {
   @@map("master_class_attendees")
 }
 
-enum CommunicationType {
-  EMAIL
-  SMS
-  PHONE_CALL
-}
-
-enum LeadStatus {
-  INQUIRY_RECEIVED
-  TRIAL_SCHEDULED
-  TRIED_NOT_ENROLLED
-  CONVERTED_ACTIVE
-  WAITLISTED
-}
-
 model VaultItem {
   id          String   @id @default(uuid())
   title       String
   artist      String?
-  type        String   // "TAB", "VIDEO", "MASTERCLASS"
-  category    String   // "guitar", "bass", "synth/keys", "drums", "vocal", "all"
-  url         String   // link or file path
-  thumbnail   String?  // thumbnail preview image
+  type        String // "TAB", "VIDEO", "MASTERCLASS"
+  category    String // "guitar", "bass", "synth/keys", "drums", "vocal", "all"
+  url         String // link or file path
+  thumbnail   String? // thumbnail preview image
   description String?
   createdAt   DateTime @default(now()) @map("created_at")
 
+  @@index([category, type])
   @@map("vault_items")
 }
 
 model GearItem {
   id          String   @id @default(uuid())
   name        String
-  category    String   // "books", "guitar", "bass", "synth/keys", "drums", "audio production"
+  category    String // "books", "guitar", "bass", "synth/keys", "drums", "audio production"
   price       Float
-  image       String   // image URL or asset path
+  image       String // image URL or asset path
   description String
   stock       Int      @default(10)
-  hyperlink   String?  // External affiliate or buy link
+  hyperlink   String? // External affiliate or buy link
   createdAt   DateTime @default(now()) @map("created_at")
 
+  @@index([category])
   @@map("gear_items")
 }
 
@@ -327,6 +403,7 @@ model BulletinNote {
   content    String
   createdAt  DateTime @default(now()) @map("created_at")
 
+  @@index([createdAt])
   @@map("bulletin_notes")
 }
 
@@ -339,5 +416,102 @@ model SetlistSong {
   progress  Int        @default(0) // progress percentage e.g. 80 for 80%
   createdAt DateTime   @default(now()) @map("created_at")
 
+  @@index([cohortId])
   @@map("setlist_songs")
+}
+
+model InstructorAvailability {
+  id           String   @id @default(uuid())
+  instructorId String   @map("instructor_id")
+  instructor   Staff    @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  hubId        String?  @map("hub_id")
+  hub          Hub?     @relation(fields: [hubId], references: [id], onDelete: SetNull)
+  dayOfWeek    Int      @map("day_of_week") // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+  startTime    String   @map("start_time") // e.g. "14:00"
+  endTime      String   @map("end_time") // e.g. "19:00"
+  isOnline     Boolean  @default(false) @map("is_online")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([instructorId, dayOfWeek])
+  @@index([hubId])
+  @@map("instructor_availabilities")
+}
+
+model CurriculumProgress {
+  id                String      @id @default(uuid())
+  studentId         String      @map("student_id")
+  student           Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  instrument        String // "guitar", "bass", "synth/keys", "drums", "vocals", "brass"
+  courseCode        String      @map("course_code") // e.g. "GTR-101", "DRM-201"
+  skillName         String      @map("skill_name") // e.g. "Pentatonic Scale Mastery"
+  status            SkillStatus @default(NOT_STARTED)
+  notes             String?     @db.Text
+  verifiedByStaffId String?     @map("verified_by_staff_id")
+  verifiedByStaff   Staff?      @relation("VerifiedByStaff", fields: [verifiedByStaffId], references: [id], onDelete: SetNull)
+  verifiedAt        DateTime?   @map("verified_at")
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
+
+  @@unique([studentId, courseCode, skillName])
+  @@index([studentId, instrument])
+  @@index([status])
+  @@map("curriculum_progress")
+}
+
+model SubscriptionTier {
+  id                   String               @id @default(uuid())
+  type                 SubscriptionTierType @unique
+  name                 String
+  slug                 String               @unique // "basic-access", "live-band", "online-lessons", "performance-pro"
+  monthlyPrice         Float                @map("monthly_price")
+  description          String
+  features             String[]
+  maxShowsPerYear      Int                  @default(4) @map("max_shows_per_year")
+  weeklyPrivateLessons Int                  @default(0) @map("weekly_private_lessons")
+  bandRehearsalsCount  Int                  @default(1) @map("band_rehearsals_count")
+  vaultAccess          Boolean              @default(true) @map("vault_access")
+  lutefishAccess       Boolean              @default(false) @map("lutefish_access")
+  stripePriceId        String?              @map("stripe_price_id")
+  students             Student[]
+  createdAt            DateTime             @default(now()) @map("created_at")
+
+  @@map("subscription_tiers")
+}
+
+model VaultSong {
+  id             String   @id @default(cuid())
+  title          String
+  artist         String
+  songsterrId    Int?     @map("songsterr_id")
+  songsterrUrl   String?  @map("songsterr_url")
+  youtubeVideoId String   @map("youtube_video_id")
+  tempoBpm       Int?     @map("tempo_bpm")
+  tuning         String?
+  difficulty     String? // "Beginner", "Intermediate", "Advanced"
+  tracks         Json? // e.g. ["Lead Guitar", "Rhythm Guitar", "Bass", "Drums", "Vocals"]
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([artist, title])
+  @@index([difficulty])
+  @@map("vault_songs")
+}
+
+model RehearsalSession {
+  id              String      @id @default(cuid())
+  bandId          String      @map("band_id")
+  band            BandCohort  @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  title           String      // e.g. "Wednesday Rock Cohort Rehearsal"
+  startTime       DateTime    @map("start_time")
+  endTime         DateTime    @map("end_time")
+  isRemote        Boolean     @default(true) @map("is_remote")
+  lutefishRoomUrl String?     @map("lutefish_room_url")
+  notes           String?     @db.Text
+  setlistSongIds  String[]    @default([]) @map("setlist_song_ids")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  @@index([bandId, startTime])
+  @@map("rehearsal_sessions")
 }

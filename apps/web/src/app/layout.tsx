@@ -16,6 +16,18 @@ export const metadata: Metadata = {
   title: "Nxt Stage Music | The Ecosystem of Music",
   description: "Nxt Stage Music combines world-class technical instruction with professional stage experience. We don't just teach notes. We teach the ecosystem of music, preparing you for the stage and studio.",
   keywords: "music school, learn music, rock band, jam session, nxt stage music, live music lessons, piano lessons, guitar lessons, violin lessons",
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icon.png', type: 'image/png', sizes: '32x32' },
+      { url: '/icon-192.png', type: 'image/png', sizes: '192x192' },
+      { url: '/icon-512.png', type: 'image/png', sizes: '512x512' },
+    ],
+    apple: [
+      { url: '/apple-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
+    shortcut: '/favicon.ico',
+  },
 };
 
 export default function RootLayout({
