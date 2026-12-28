@@ -34,15 +34,6 @@ export default function Header() {
           backgroundPosition: 'center'
         }}
       >
-        {/* Top studio status bar */}
-        <div className="w-full bg-[#06040a]/40 border-b border-cyan-500/5 px-6 py-1 flex justify-between text-[9px] font-mono tracking-widest text-slate-500">
-          <span>NXT STAGE MUSIC: ENROLLMENT ACTIVE</span>
-          <span className="flex items-center gap-1.5">
-            <span className="indicator-dot"></span>
-            ACTIVE REHEARSAL STUDIOS
-          </span>
-        </div>
-        
         <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between relative">
           <BrandLogo size="md" />
 

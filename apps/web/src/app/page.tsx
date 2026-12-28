@@ -94,7 +94,8 @@ export default function LandingPage() {
               <div className="p-6 flex-1 flex flex-col justify-between">
                 <div>
                   <span className="text-[9px] font-black text-pink-600 uppercase tracking-widest block mb-1">Ages 13 - 17</span>
-                  <h3 className="font-heading text-xl font-black text-slate-900 uppercase tracking-wide mb-3">Teen Rock</h3>
+                  <h3 className="font-heading text-xl font-black text-slate-900 uppercase tracking-wide mb-1.5">Teen Rock</h3>
+                  <p className="text-xs font-black text-pink-600 mb-3">No experience needed to start jamming.</p>
                   <p className="text-[11px] text-slate-500 uppercase tracking-wider leading-relaxed mb-6 font-semibold">
                     Plug in, turn up, and jam with players your age. Rehearse weekly, master classic riff-driven genres, and prepare for live venue showcases.
                   </p>
@@ -122,7 +123,8 @@ export default function LandingPage() {
               <div className="p-6 flex-1 flex flex-col justify-between">
                 <div>
                   <span className="text-[9px] font-black text-pink-600 uppercase tracking-widest block mb-1">Audition Only</span>
-                  <h3 className="font-heading text-xl font-black text-slate-900 uppercase tracking-wide mb-3">All Stars</h3>
+                  <h3 className="font-heading text-xl font-black text-slate-900 uppercase tracking-wide mb-1.5">All Stars</h3>
+                  <p className="text-xs font-black text-pink-600 mb-3">Festival-ready sets &amp; complex arrangements.</p>
                   <p className="text-[11px] text-slate-500 uppercase tracking-wider leading-relaxed mb-6 font-semibold">
                     Our flagship touring group. Advanced players build stage presence, learn complex arrangements, and perform live at local music festivals.
                   </p>
@@ -150,7 +152,8 @@ export default function LandingPage() {
               <div className="p-6 flex-1 flex flex-col justify-between">
                 <div>
                   <span className="text-[9px] font-black text-pink-600 uppercase tracking-widest block mb-1">Ages 18+</span>
-                  <h3 className="font-heading text-xl font-black text-slate-900 uppercase tracking-wide mb-3">Adult Jam</h3>
+                  <h3 className="font-heading text-xl font-black text-slate-900 uppercase tracking-wide mb-1.5">Adult Jam</h3>
+                  <p className="text-xs font-black text-pink-600 mb-3">Weeknight rehearsals for players who miss the stage.</p>
                   <p className="text-[11px] text-slate-500 uppercase tracking-wider leading-relaxed mb-6 font-semibold">
                     Form bands with local musicians, master ensemble dynamics, and reconnect with your passion. Rehearse weekly and play real stage gigs.
                   </p>
@@ -318,13 +321,13 @@ export default function LandingPage() {
                 <div>
                   <h3 className="font-heading text-lg font-black text-slate-100 uppercase tracking-wide mb-3 bg-gradient-to-r from-purple-400 to-cyan-400 bg-clip-text text-transparent">Performance & Community</h3>
                   <p className="text-xs text-slate-400 leading-relaxed font-semibold">
-                    We focus on bringing musicians together to rehearse, jam, and perform live on stage together. Our certified ensemble coaches guide the entire process, providing a path from private practice to performing in real venue showcases.
+                    We focus on bringing musicians together to rehearse, jam, and perform live on stage together. Our touring pros and active bandleaders guide the entire process, providing a path from private practice to performing in real venue showcases.
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Bullet Point 3: Zero-Latency Lutefish Partnership */}
+            {/* Bullet Point 3: Ultra-Low-Latency Lutefish Partnership */}
             <div className="cyber-card bg-[#0b0813]/90 border-cyan-500/20 rounded-xl overflow-hidden flex flex-col justify-between group">
               <div className="h-44 w-full relative shrink-0 border-b border-cyan-500/15 img-zoom-container">
                 <img src="/lutefish_jam.png" alt="Lutefish Remote Jamming" className="w-full h-full object-cover img-zoom-target" />
@@ -333,7 +336,7 @@ export default function LandingPage() {
                 <div>
                   <h3 className="font-heading text-lg font-black text-slate-100 uppercase tracking-wide mb-3 bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-500 bg-clip-text text-transparent">State-of-the-Art Remote Jams</h3>
                   <p className="text-xs text-slate-400 leading-relaxed font-semibold">
-                    Our Lutefish partnership enables zero-latency online lessons and jam session capabilities. Play together in real time from home with zero audio lag—exactly like being in the same room. Less commute, accurate real-time lessons, schedule jam sessions online with classmates, and perform up to 16 live shows per year!
+                    Our Lutefish partnership enables ultra-low-latency online lessons and jam session capabilities. Play together in real time from home with real-time, near-instant sync—built to feel like being in the same room. Less commute, accurate real-time lessons, schedule jam sessions online with classmates, and perform up to 16 live shows per year!
                   </p>
                 </div>
               </div>
