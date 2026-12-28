@@ -62,39 +62,51 @@ def ensure_hand_landmarker_model(model_path: Optional[Path] = None) -> Path:
 class OnsetVisionHint:
     onset_sec: float
     fret_zone: Optional[int] = None
+    fret_min: Optional[int] = None
+    fret_max: Optional[int] = None
+    eta_mean: Optional[float] = None  # signed perpendicular cross-neck coordinate
     fret_confidence: float = 0.0
     picking_tag: Optional[str] = None  # "tap" | "sweep" | "alt_pick"
 
 
-def project_to_fret(
+def map_to_neck_frame(
     point: NeckPoint,
     calibration: NeckCalibration,
-) -> Tuple[int, float]:
-    """Project a normalized hand point onto the 2-point logarithmic guitar neck axis.
+) -> Tuple[float, float, int]:
+    """Project a normalized hand point onto the calibrated nut-to-bridge frame (xi, eta).
 
-    Guitar fret distance follows: d(n) = L * (1 - 2^(-n/12)).
-    Returns (estimated_fret_0_to_max, perpendicular_distance).
+    Inverts equal-temperament guitar fret spacing: f(xi) = -12 * log2(1 - xi).
+    Returns (xi, signed_eta, estimated_fret_0_to_max).
     """
     vx = calibration.bridge.x - calibration.nut.x
     vy = calibration.bridge.y - calibration.nut.y
     seg_len_sq = vx * vx + vy * vy
     if seg_len_sq < 1e-9:
-        return 0, 1.0
+        return 0.0, 1.0, 0
 
     px = point.x - calibration.nut.x
     py = point.y - calibration.nut.y
     t = max(0.0, min(1.0, (px * vx + py * vy) / seg_len_sq))
 
     seg_len = math.sqrt(seg_len_sq)
-    perp_dist = abs(px * vy - py * vx) / seg_len
+    # Signed cross-neck coordinate eta (positive/negative indicates low vs high string side)
+    eta = (px * vy - py * vx) / seg_len
 
-    # Invert logarithmic fret formula to map normalized axis t -> fret number
     max_fret = calibration.maxFret or 24
     max_ratio = 1.0 - (2.0 ** (-max_fret / 12.0))
-    scaled = min(0.9999, t * max_ratio)
-    raw_fret = -12.0 * math.log2(max(1e-6, 1.0 - scaled))
+    xi = min(0.9999, t * max_ratio)
+    raw_fret = -12.0 * math.log2(max(1e-6, 1.0 - xi))
     estimated_fret = int(max(0, min(max_fret, round(raw_fret))))
-    return estimated_fret, perp_dist
+    return xi, eta, estimated_fret
+
+
+def project_to_fret(
+    point: NeckPoint,
+    calibration: NeckCalibration,
+) -> Tuple[int, float]:
+    """Backward-compatible helper returning (estimated_fret, abs_eta)."""
+    _xi, eta, estimated_fret = map_to_neck_frame(point, calibration)
+    return estimated_fret, abs(eta)
 
 
 def classify_picking_hand(
@@ -185,7 +197,7 @@ def analyze_video_at_onsets(
         with vision.HandLandmarker.create_from_options(options) as landmarker:
             for idx, onset_sec in enumerate(onset_times_sec):
                 right_traj: List[Tuple[float, NeckPoint]] = []
-                fret_samples: List[Tuple[int, float]] = []
+                fret_samples: List[Tuple[int, float, float]] = []  # (fret, eta, conf)
 
                 # Sample every 5th frame (frame_idx % 5 == 0) around onset for CPU speed
                 for offset in (-5, 0, 5):
@@ -219,19 +231,23 @@ def analyze_video_at_onsets(
                     for landmarks, handedness in zip(
                         res.hand_landmarks, res.handedness
                     ):
-                        if not handedness or len(landmarks) < 9:
+                        if not handedness or len(landmarks) < 21:
                             continue
                         label = (handedness[0].category_name or "").lower()
-                        index_tip = landmarks[8]
-                        wrist = landmarks[0]
-                        pt = NeckPoint(
-                            x=max(0.0, min(1.0, float(index_tip.x))),
-                            y=max(0.0, min(1.0, float(index_tip.y))),
-                        )
                         if label == "left" and calibration is not None:
-                            fret, perp = project_to_fret(pt, calibration)
-                            fret_samples.append((fret, max(0.0, 1.0 - perp * 4.0)))
+                            # Use all 4 fretting fingertips (index, middle, ring, pinky)
+                            for tip_idx in (8, 12, 16, 20):
+                                tip = landmarks[tip_idx]
+                                pt = NeckPoint(
+                                    x=max(0.0, min(1.0, float(tip.x))),
+                                    y=max(0.0, min(1.0, float(tip.y))),
+                                )
+                                _xi, eta, fret = map_to_neck_frame(pt, calibration)
+                                conf = max(0.0, 1.0 - abs(eta) * 4.0)
+                                fret_samples.append((fret, eta, conf))
                         elif label == "right":
+                            index_tip = landmarks[8]
+                            wrist = landmarks[0]
                             pick_pt = NeckPoint(
                                 x=max(0.0, min(1.0, float((index_tip.x + wrist.x) * 0.5))),
                                 y=max(0.0, min(1.0, float((index_tip.y + wrist.y) * 0.5))),
@@ -239,15 +255,25 @@ def analyze_video_at_onsets(
                             right_traj.append((onset_sec + offset / fps, pick_pt))
 
                 fret_zone = None
+                fret_min = None
+                fret_max = None
+                eta_mean = None
                 fret_conf = 0.0
                 if fret_samples:
-                    fret_zone = int(round(sum(f for f, _ in fret_samples) / len(fret_samples)))
-                    fret_conf = sum(c for _, c in fret_samples) / len(fret_samples)
+                    frets = [f for f, _, _ in fret_samples]
+                    fret_zone = int(round(sum(frets) / len(frets)))
+                    fret_min = min(frets)
+                    fret_max = max(frets)
+                    eta_mean = sum(e for _, e, _ in fret_samples) / len(fret_samples)
+                    fret_conf = sum(c for _, _, c in fret_samples) / len(fret_samples)
 
                 picking_tag = classify_picking_hand(right_traj, calibration)
                 hints[idx] = OnsetVisionHint(
                     onset_sec=onset_sec,
                     fret_zone=fret_zone,
+                    fret_min=fret_min,
+                    fret_max=fret_max,
+                    eta_mean=eta_mean,
                     fret_confidence=max(0.0, min(1.0, fret_conf)),
                     picking_tag=picking_tag,
                 )

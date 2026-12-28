@@ -96,72 +96,137 @@ def classify_nuances(
     return deduped, bend_cents
 
 
+def _emission_energy(
+    string_num: int,
+    fret: int,
+    hint: Optional[OnsetVisionHint],
+) -> Tuple[float, float]:
+    """Compute negative log-likelihood emission energy and confidence for (string, fret)."""
+    if hint is None or hint.fret_zone is None:
+        # Mild ergonomic prior preferring lower-mid frets when vision is unavailable
+        return fret * 0.03, 0.72
+
+    sigma_fret = 2.2
+    vision_weight = 2.5 + hint.fret_confidence * 5.0
+
+    # Multi-finger fret-span prior [fret_min - 1, fret_max + 1]
+    if hint.fret_min is not None and hint.fret_max is not None:
+        low_f = hint.fret_min - 1
+        high_f = hint.fret_max + 1
+        if low_f <= fret <= high_f:
+            span_dist = abs(fret - hint.fret_zone)
+            fret_energy = ((span_dist / max(1.0, sigma_fret)) ** 2) * 0.35
+            conf = min(0.99, 0.84 + hint.fret_confidence * 0.15)
+        else:
+            outside = min(abs(fret - low_f), abs(fret - high_f))
+            fret_energy = ((outside / sigma_fret) ** 2) * vision_weight + 2.0
+            conf = max(0.25, 0.78 - outside * 0.1)
+    else:
+        diff = fret - hint.fret_zone
+        fret_energy = ((diff / sigma_fret) ** 2) * vision_weight
+        conf = (
+            min(0.99, 0.82 + hint.fret_confidence * 0.17)
+            if abs(diff) <= 2
+            else max(0.25, 0.78 - abs(diff) * 0.09)
+        )
+
+    # Gentle cross-neck signed eta string-zone alignment (low E string 6 vs high E string 1)
+    eta_energy = 0.0
+    if hint.eta_mean is not None and hint.fret_confidence > 0.3:
+        # Map eta in ~[-0.08, +0.08] softly toward string index 6..1 centered at 3.5
+        expected_string = max(1.0, min(6.0, 3.5 + (hint.eta_mean / 0.04)))
+        eta_energy = ((string_num - expected_string) ** 2) * 0.08 * hint.fret_confidence
+
+    return fret_energy + eta_energy, conf
+
+
+def _transition_energy(
+    s_prev: int,
+    f_prev: int,
+    s_cur: int,
+    f_cur: int,
+    dt_sec: float,
+) -> float:
+    """Compute time-aware biomechanical Viterbi transition energy between candidate states."""
+    # Simultaneous chord notes (<= 35 ms apart): distinct strings + <= 5-fret hand span
+    if dt_sec <= 0.035:
+        if s_cur == s_prev:
+            return 50.0  # Physically impossible to play two different notes on one string
+        if f_cur == 0 or f_prev == 0:
+            return abs(s_cur - s_prev) * 0.15
+        span = abs(f_cur - f_prev)
+        span_penalty = 25.0 + (span - 5) * 4.0 if span > 5 else span * 0.35
+        return span_penalty + abs(s_cur - s_prev) * 0.2
+
+    # Sequential melodic transition: penalize high-speed fret leaps (|df| / dt)
+    str_cost = abs(s_cur - s_prev) * 0.35
+    if f_cur == 0 or f_prev == 0:
+        return 0.4 + str_cost
+
+    fret_jump = abs(f_cur - f_prev)
+    safe_dt = max(0.06, dt_sec)
+    speed_factor = min(2.5, 0.25 / safe_dt)
+    return fret_jump * 1.1 * speed_factor + str_cost
+
+
 def solve_string_fret_positions(
     notes: List[RawNoteDetection],
     tuning: List[str],
     vision_hints: Dict[int, OnsetVisionHint],
 ) -> List[Tuple[int, int, float]]:
-    """DP string/fret solver constrained by MediaPipe fret-zone hints and hand-span cost."""
+    """Time-aware biomechanical Viterbi decoder fusing (xi, eta) vision priors with audio pitches."""
     tuning_midi = [parse_note_to_midi(t) for t in tuning]
     if len(tuning_midi) != 6:
         tuning_midi = [40, 45, 50, 55, 59, 64]
 
-    def candidates(idx: int, n: RawNoteDetection) -> List[Tuple[int, int, float]]:
+    def candidates(idx: int, n: RawNoteDetection) -> List[Tuple[int, int, float, float]]:
         if n.string_hint and n.fret_hint is not None:
-            return [(n.string_hint, n.fret_hint, 0.98)]
+            return [(n.string_hint, n.fret_hint, 0.98, 0.0)]
 
-        out: List[Tuple[int, int, float]] = []
+        out: List[Tuple[int, int, float, float]] = []
         hint = vision_hints.get(idx)
         for s_idx, open_midi in enumerate(tuning_midi):
             string_num = 6 - s_idx  # 6=low E, 1=high E
             fret = n.midi_pitch - open_midi
             if 0 <= fret <= 24:
-                base_conf = 0.72
-                if hint and hint.fret_zone is not None:
-                    dist = abs(fret - hint.fret_zone)
-                    if dist <= 2:
-                        base_conf = min(0.99, 0.8 + hint.fret_confidence * 0.2)
-                    else:
-                        base_conf = max(0.3, 0.75 - dist * 0.08)
-                out.append((string_num, fret, base_conf))
+                emit_cost, conf = _emission_energy(string_num, fret, hint)
+                out.append((string_num, fret, conf, emit_cost))
         if not out:
-            out.append((1, max(0, min(24, n.midi_pitch - tuning_midi[5])), 0.2))
+            clamped_fret = max(0, min(24, n.midi_pitch - tuning_midi[5]))
+            out.append((1, clamped_fret, 0.2, 4.0))
         return out
 
     all_cands = [candidates(i, n) for i, n in enumerate(notes)]
     if not all_cands:
         return []
 
-    dp: List[List[Tuple[float, int]]] = []
-    first_layer = []
-    for s, f, conf in all_cands[0]:
-        cost = (1.0 - conf) * 8.0 + (f * 0.04)
-        first_layer.append((cost, -1))
-    dp.append(first_layer)
+    dp: List[List[Tuple[float, int]]] = [
+        [(emit_cost, -1) for _s, _f, _conf, emit_cost in all_cands[0]]
+    ]
 
     for i in range(1, len(notes)):
-        layer = []
-        for s_cur, f_cur, conf_cur in all_cands[i]:
+        dt_sec = notes[i].onset_sec - notes[i - 1].onset_sec
+        layer: List[Tuple[float, int]] = []
+        for s_cur, f_cur, _conf_cur, emit_cur in all_cands[i]:
             best_cost = math.inf
             best_prev = 0
-            for prev_j, (s_prev, f_prev, _conf_prev) in enumerate(all_cands[i - 1]):
+            for prev_j, (s_prev, f_prev, _conf_prev, _emit_prev) in enumerate(all_cands[i - 1]):
                 prev_cost = dp[i - 1][prev_j][0]
-                fret_jump = abs(f_cur - f_prev) if (f_cur > 0 and f_prev > 0) else 0.5
-                str_jump = abs(s_cur - s_prev)
-                transition = fret_jump * 0.9 + str_jump * 0.35
-                cost = prev_cost + transition + (1.0 - conf_cur) * 8.0
+                trans = _transition_energy(s_prev, f_prev, s_cur, f_cur, dt_sec)
+                cost = prev_cost + trans + emit_cur
                 if cost < best_cost:
                     best_cost = cost
                     best_prev = prev_j
             layer.append((best_cost, best_prev))
         dp.append(layer)
 
-    # Backtrack best path
+    # Backtrack optimal Viterbi path
     last_idx = min(range(len(dp[-1])), key=lambda j: dp[-1][j][0])
     chosen: List[Tuple[int, int, float]] = []
     cur_idx = last_idx
     for i in range(len(notes) - 1, -1, -1):
-        chosen.append(all_cands[i][cur_idx])
+        s, f, conf, _emit = all_cands[i][cur_idx]
+        chosen.append((s, f, conf))
         cur_idx = dp[i][cur_idx][1]
     chosen.reverse()
     return chosen

@@ -6,10 +6,21 @@ import math
 import xml.etree.ElementTree as ET
 
 from audio_pipeline import BeatGridResult, RawNoteDetection
-from fusion import classify_nuances, detect_bend_cents, detect_vibrato, fuse_to_score
+from fusion import (
+    classify_nuances,
+    detect_bend_cents,
+    detect_vibrato,
+    fuse_to_score,
+    solve_string_fret_positions,
+)
 from musicxml_export import score_to_musicxml
 from schemas import NeckCalibration, NeckPoint
-from vision_pipeline import OnsetVisionHint, classify_picking_hand, project_to_fret
+from vision_pipeline import (
+    OnsetVisionHint,
+    classify_picking_hand,
+    map_to_neck_frame,
+    project_to_fret,
+)
 
 
 def main() -> None:
@@ -103,7 +114,46 @@ def main() -> None:
         amp_9000 = float(spec[np.argmin(np.abs(freqs - 9000.0))])
         assert amp_440 > amp_40 * 5.0 and amp_440 > amp_9000 * 5.0, (amp_40, amp_440, amp_9000)
 
-    print("PASS: vision fret projection, bend/vibrato/legato/tap/sweep rules, DP solver, bandpass filter, MusicXML export")
+    # 7. Neck-frame (xi, eta) signed perpendicular mapping
+    xi0, eta0, fret0 = map_to_neck_frame(NeckPoint(x=0.1, y=0.5), cal)
+    assert xi0 == 0.0 and abs(eta0) < 1e-6 and fret0 == 0
+    _xi_up, eta_up, _ = map_to_neck_frame(NeckPoint(x=0.4, y=0.45), cal)
+    _xi_dn, eta_dn, _ = map_to_neck_frame(NeckPoint(x=0.4, y=0.55), cal)
+    assert eta_up * eta_dn < 0, f"Expected opposite eta signs, got {eta_up}, {eta_dn}"
+
+    # 8. Vision disambiguation for identical pitch MIDI 64 (E4)
+    tuning = ["E2", "A2", "D3", "G3", "B3", "E4"]
+    e4 = [RawNoteDetection(onset_sec=0.0, offset_sec=0.5, midi_pitch=64, velocity=0.9, onset_strength=0.8)]
+    s9, f9, _ = solve_string_fret_positions(e4, tuning, {0: OnsetVisionHint(0.0, fret_zone=9, fret_min=8, fret_max=11, fret_confidence=0.9)})[0]
+    assert (s9, f9) == (3, 9), f"Expected (3, 9), got {(s9, f9)}"
+    s5, f5, _ = solve_string_fret_positions(e4, tuning, {0: OnsetVisionHint(0.0, fret_zone=5, fret_min=4, fret_max=7, fret_confidence=0.9)})[0]
+    assert (s5, f5) == (2, 5), f"Expected (2, 5), got {(s5, f5)}"
+    s0, f0_res, _ = solve_string_fret_positions(e4, tuning, {0: OnsetVisionHint(0.0, fret_zone=0, fret_min=0, fret_max=3, fret_confidence=0.9)})[0]
+    assert (s0, f0_res) == (1, 0), f"Expected (1, 0), got {(s0, f0_res)}"
+
+    # 9. Biomechanical Viterbi: fast 16th-note run stays near fret 12 & chord notes stay on distinct strings
+    fast_run = [
+        RawNoteDetection(onset_sec=0.00, offset_sec=0.10, midi_pitch=76, velocity=0.9, onset_strength=0.8),  # E5 (1/12)
+        RawNoteDetection(onset_sec=0.11, offset_sec=0.21, midi_pitch=74, velocity=0.9, onset_strength=0.8),  # D5 (2/15 or 1/10)
+        RawNoteDetection(onset_sec=0.22, offset_sec=0.32, midi_pitch=72, velocity=0.9, onset_strength=0.8),  # C5 (2/13 or 3/17)
+        RawNoteDetection(onset_sec=0.33, offset_sec=0.43, midi_pitch=71, velocity=0.9, onset_strength=0.8),  # B4 (2/12)
+    ]
+    run_hints = {
+        i: OnsetVisionHint(fast_run[i].onset_sec, fret_zone=12, fret_min=11, fret_max=15, fret_confidence=0.9)
+        for i in range(len(fast_run))
+    }
+    run_pos = solve_string_fret_positions(fast_run, tuning, run_hints)
+    assert all(10 <= f <= 17 for _s, f, _c in run_pos), f"Run jumped unexpectedly: {run_pos}"
+
+    chord_pair = [
+        RawNoteDetection(onset_sec=1.00, offset_sec=1.50, midi_pitch=57, velocity=0.9, onset_strength=0.9),  # A3
+        RawNoteDetection(onset_sec=1.01, offset_sec=1.50, midi_pitch=64, velocity=0.9, onset_strength=0.9),  # E4
+    ]
+    chord_pos = solve_string_fret_positions(chord_pair, tuning, {})
+    assert chord_pos[0][0] != chord_pos[1][0], f"Chord assigned same string: {chord_pos}"
+    assert abs(chord_pos[0][1] - chord_pos[1][1]) <= 5 or 0 in (chord_pos[0][1], chord_pos[1][1]), f"Unplayable chord span: {chord_pos}"
+
+    print("PASS: (xi, eta) mapping, multi-finger Viterbi disambiguation, bend/vibrato/legato/tap/sweep rules, bandpass filter, MusicXML export")
 
 
 if __name__ == "__main__":
