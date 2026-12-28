@@ -22,3 +22,9 @@ dist/
 
 # Environment configurations
 .env*
+
+# Python Transcriber Worker
+transcriber-worker/.venv/
+transcriber-worker/models/
+**/__pycache__/
+*.pyc

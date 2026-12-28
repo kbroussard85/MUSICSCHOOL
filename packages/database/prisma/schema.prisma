@@ -515,3 +515,36 @@ model RehearsalSession {
   @@index([bandId, startTime])
   @@map("rehearsal_sessions")
 }
+
+enum TranscriptionStatus {
+  QUEUED
+  PROCESSING
+  READY
+  FAILED
+}
+
+model TranscriptionScore {
+  id              String              @id @default(cuid())
+  title           String
+  sourceType      String              @map("source_type") // "youtube" | "local" | "sample"
+  sourceUrl       String?             @map("source_url")
+  youtubeVideoId  String?             @map("youtube_video_id")
+  workerJobId     String?             @unique @map("worker_job_id")
+  status          TranscriptionStatus @default(QUEUED)
+  progress        Int                 @default(0)
+  stageMessage    String?             @map("stage_message")
+  errorMessage    String?             @map("error_message") @db.Text
+  syncOffsetMs    Int                 @default(0) @map("sync_offset_ms")
+  tuning          String              @default("E2 A2 D3 G3 B3 E4")
+  neckCalibration Json?               @map("neck_calibration") // { nut: {x,y}, bridge: {x,y}, maxFret: 24 }
+  scoreJson       Json?               @map("score_json")
+  musicXml        String?             @map("music_xml") @db.Text
+  ownerUserId     String              @map("owner_user_id")
+  vaultSongId     String?             @map("vault_song_id")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  @@index([ownerUserId, createdAt])
+  @@index([status])
+  @@map("transcription_scores")
+}

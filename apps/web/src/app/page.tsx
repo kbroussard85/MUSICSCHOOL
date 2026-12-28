@@ -4,10 +4,11 @@ import React from 'react';
 import Link from 'next/link';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import ThreePillarSection from '@/components/ThreePillarSection';
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen text-[#f1ecff] font-sans antialiased overflow-x-hidden relative bg-[#06040a]">
+    <div className="min-h-screen text-[#f1ecff] font-sans antialiased overflow-x-clip relative bg-[#06040a]">
       
       <div 
         className="absolute top-0 left-0 w-full h-[110vh] pointer-events-none z-0"
@@ -342,54 +343,7 @@ export default function LandingPage() {
       </section>
 
       {/* The Ecosystem of Music Section */}
-      <section className="relative z-10 py-20 border-t border-slate-200 bg-slate-50">
-        <div className="max-w-5xl mx-auto px-6">
-          
-          <div className="cyber-card p-8 md:p-12 border-pink-500/25 bg-[#0b0813]/95 shadow-2xl">
-            <span className="text-[10px] font-black uppercase tracking-widest text-pink-500 cyber-badge-pink px-3 py-1 block w-fit mb-6">
-              Our Educational Method
-            </span>
-            
-            <h3 className="font-heading text-2xl md:text-3xl font-black text-slate-100 uppercase tracking-wider mb-6 leading-tight">
-              We don't just teach notes. <br />
-              <span className="bg-gradient-to-r from-pink-500 via-purple-400 to-cyan-400 bg-clip-text text-transparent">
-                We teach the ecosystem of music.
-              </span>
-            </h3>
-
-            <div className="space-y-4 mb-10 text-xs md:text-sm text-slate-300 leading-relaxed font-semibold uppercase tracking-wider">
-              <p>
-                Our three-pillar approach ensures you graduate from bedroom practice to center stage
-              </p>
-              <p className="text-slate-400 font-medium normal-case tracking-normal">
-                Nxt Stage Music focuses on the community experience and was specifically created to bring musicians together. We understand that the next stage of development in learning an instrument is playing and performing with other musicians. Our program is a hybrid-learning, performance-based system that provides coached rehearsals and multiple live performances, while also granting access to a massive vault of online lesson material, including videos, tabs, sheet music, masterclasses, and more. Our upgraded package includes online zero-latency one-on-one or group lessons and jam sessions using Lutefish hardware.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-[11px] font-mono text-slate-400 border-t border-cyan-500/10 pt-8">
-              <div>
-                <span className="block text-pink-500 uppercase font-black mb-2 text-xs">Pillar 1: Private Instruction</span>
-                <p className="leading-relaxed uppercase tracking-wide">
-                  World-class technical instruction tailored to your goals. Learn scales, posture, and mechanics from certified coaches.
-                </p>
-              </div>
-              <div>
-                <span className="block text-purple-400 uppercase font-black mb-2 text-xs">Pillar 2: Weekly Rehearsals</span>
-                <p className="leading-relaxed uppercase tracking-wide">
-                  Step out of the bedroom. Collaborate with other players to master band setups, timing, and dynamic chemistry.
-                </p>
-              </div>
-              <div>
-                <span className="block text-cyan-400 uppercase font-black mb-2 text-xs">Pillar 3: The Live Stage</span>
-                <p className="leading-relaxed uppercase tracking-wide">
-                  Culminate your training by performing real, ticketed showcases at local venues. Build stage confidence under spotlights.
-                </p>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </section>
+      <ThreePillarSection />
 
       <Footer />
 

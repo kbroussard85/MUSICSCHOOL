@@ -15,6 +15,6 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico, icon.png, apple-icon.png, logo images
      */
-    '/((?!_next/static|_next/image|favicon.ico|icon.*\\.png|apple-icon.*\\.png|logo.*\\.(?:jpg|png)).*)',
+    '/((?!_next/static|_next/image|static-transcriber/|favicon.ico|icon.*\\.png|apple-icon.*\\.png|logo.*\\.(?:jpg|png)).*)',
   ],
 };

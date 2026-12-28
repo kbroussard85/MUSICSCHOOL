@@ -17,6 +17,7 @@ export default function Sidebar({ profile }: SidebarProps) {
     { name: 'Dashboard', path: '/dashboard', icon: 'fa-house-laptop', roles: ['STUDENT', 'DIRECTOR', 'INSTRUCTOR', 'ADMIN'] },
     { name: 'Rehearsal Room', path: '/rehearsal', icon: 'fa-tower-broadcast', roles: ['STUDENT', 'DIRECTOR', 'INSTRUCTOR', 'ADMIN'] },
     { name: 'The Vault', path: '/vault', icon: 'fa-vault', roles: ['STUDENT', 'DIRECTOR', 'INSTRUCTOR', 'ADMIN'] },
+    { name: 'Transcriber', path: '/transcriber', icon: 'fa-wand-magic-sparkles', roles: ['STUDENT', 'DIRECTOR', 'INSTRUCTOR', 'ADMIN'] },
     { name: 'Gear Shop', path: '/gear', icon: 'fa-guitar', roles: ['STUDENT', 'DIRECTOR', 'INSTRUCTOR', 'ADMIN'] },
     { name: 'My Account', path: '/account', icon: 'fa-user-gear', roles: ['STUDENT', 'DIRECTOR', 'INSTRUCTOR', 'ADMIN'] },
     { name: 'Admin Hub', path: '/admin', icon: 'fa-sliders', roles: ['ADMIN'] },
