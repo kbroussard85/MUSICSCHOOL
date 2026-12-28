@@ -153,6 +153,11 @@ export async function POST(request: Request) {
             title,
             sourceUrl,
             neckCalibration,
+            isolateGuitar: typeof body.isolateGuitar === 'boolean' ? body.isolateGuitar : true,
+            songReference:
+              typeof body.songReference === 'string' && body.songReference.trim()
+                ? body.songReference.trim()
+                : null,
             webhookUrl,
             callbackToken: process.env.TRANSCRIBER_WEBHOOK_SECRET || '',
           }),

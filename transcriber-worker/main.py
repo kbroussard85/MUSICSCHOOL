@@ -8,6 +8,7 @@ import os
 import shutil
 import tempfile
 import threading
+import traceback
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -23,6 +24,7 @@ logging.basicConfig(
 logger = logging.getLogger("transcriber-worker")
 
 from audio_pipeline import (
+    apply_guitar_bandpass,
     check_audio_dependencies,
     detect_beats_and_meter,
     detect_compute_device,
@@ -32,6 +34,7 @@ from audio_pipeline import (
 )
 from fusion import fuse_to_score
 from musicxml_export import score_to_musicxml
+from reference_lookup import lookup_song_reference
 from schemas import (
     CalibrateRequest,
     JobStatusResponse,
@@ -105,14 +108,32 @@ def _run_pipeline(job_id: str, req: TranscribeRequest) -> None:
 
         audio_wav, video_mp4 = ingest_media(source, work_dir)
 
-        _update_job(job_id, progress=32, stageMessage=f"Isolating guitar stem (Demucs on {device})")
-        guitar_wav = isolate_guitar_stem(audio_wav, work_dir, device=device)
+        ref_info = None
+        if req.songReference and req.songReference.strip():
+            _update_job(job_id, progress=18, stageMessage=f"Looking up tab reference: {req.songReference.strip()}")
+            ref_info = lookup_song_reference(req.songReference.strip())
+            if ref_info:
+                logger.info("job=%s matched reference=%s (%s)", job_id, ref_info.get("matchedTitle"), ref_info.get("source"))
+
+        if req.isolateGuitar:
+            _update_job(job_id, progress=32, stageMessage=f"Isolating guitar stem (htdemucs_6s on {device})")
+        else:
+            _update_job(job_id, progress=32, stageMessage="Fast mode: skipping Demucs (already-isolated guitar)")
+        guitar_wav = isolate_guitar_stem(
+            audio_wav,
+            work_dir,
+            device=device,
+            isolate_guitar=req.isolateGuitar,
+        )
+
+        _update_job(job_id, progress=45, stageMessage="Applying 80 Hz - 5 kHz guitar bandpass filter")
+        filtered_wav = apply_guitar_bandpass(guitar_wav, work_dir, low_hz=80.0, high_hz=5000.0)
 
         _update_job(job_id, progress=58, stageMessage="Extracting note onsets & continuous pitch contours")
-        notes = extract_notes_and_f0(guitar_wav)
-        beat_grid = detect_beats_and_meter(audio_wav)
+        notes = extract_notes_and_f0(filtered_wav)
+        beat_grid = detect_beats_and_meter(filtered_wav)
 
-        _update_job(job_id, progress=78, stageMessage="Tracking hands & neck fret zones (MediaPipe)")
+        _update_job(job_id, progress=78, stageMessage="Tracking hands & neck fret zones (MediaPipe 640px, 1/5 frames)")
         onset_times = [n.onset_sec for n in notes]
         vision_hints = analyze_video_at_onsets(video_mp4, onset_times, req.neckCalibration)
 
@@ -125,6 +146,8 @@ def _run_pipeline(job_id: str, req: TranscribeRequest) -> None:
             tuning=req.tuning,
             calibration=req.neckCalibration,
         )
+        if ref_info is not None:
+            score.referenceInfo = ref_info
         music_xml = score_to_musicxml(score)
 
         # Cache artifacts for instant re-calibration via POST /calibrate/{job_id}
@@ -152,15 +175,16 @@ def _run_pipeline(job_id: str, req: TranscribeRequest) -> None:
             "musicXml": music_xml,
         })
     except Exception as exc:
-        msg = str(exc)
-        logger.exception("job=%s failed: %s", job_id, msg)
-        _update_job(job_id, status="FAILED", progress=100, stageMessage="Failed", error=msg)
+        tb = traceback.format_exc()
+        msg = f"{exc}\n{tb[-1200:]}"
+        logger.exception("job=%s failed: %s", job_id, exc)
+        _update_job(job_id, status="error", progress=100, stageMessage="Pipeline error", error=msg)
         _push_webhook(req.webhookUrl, req.callbackToken, {
             "jobId": job_id,
             "scoreId": req.scoreId,
-            "status": "FAILED",
+            "status": "error",
             "progress": 100,
-            "stageMessage": "Failed",
+            "stageMessage": "Pipeline error",
             "error": msg,
         })
 
@@ -207,6 +231,8 @@ def start_transcription_file(
     title: str = Form("Local Video Study"),
     neckCalibration: Optional[str] = Form(None),
     tuning: Optional[str] = Form(None),
+    isolateGuitar: bool = Form(True),
+    songReference: Optional[str] = Form(None),
 ) -> JobStatusResponse:
     """Accept a local video file directly via multipart/form-data (no paid APIs or webhooks needed)."""
     job_id = str(uuid.uuid4())
@@ -244,6 +270,8 @@ def start_transcription_file(
         localPath=str(saved_path),
         neckCalibration=parsed_cal,
         tuning=parsed_tuning,
+        isolateGuitar=isolateGuitar,
+        songReference=songReference.strip() if songReference and songReference.strip() else None,
     )
 
     with _LOCK:

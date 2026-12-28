@@ -50,6 +50,7 @@ interface VideoSyncPlayerProps {
   onCloseCalibration: () => void;
   onLocalVideoSelected: (file: File) => void;
   videoHandleRef: React.MutableRefObject<VideoSyncHandle>;
+  videoElementRef?: React.RefObject<HTMLVideoElement | null>;
 }
 
 export default function VideoSyncPlayer({
@@ -62,8 +63,10 @@ export default function VideoSyncPlayer({
   onCloseCalibration,
   onLocalVideoSelected,
   videoHandleRef,
+  videoElementRef,
 }: VideoSyncPlayerProps) {
-  const htmlVideoRef = useRef<HTMLVideoElement>(null);
+  const internalVideoRef = useRef<HTMLVideoElement>(null);
+  const htmlVideoRef = videoElementRef ?? internalVideoRef;
   const ytContainerRef = useRef<HTMLDivElement>(null);
   const ytPlayerRef = useRef<YouTubePlayerLike | null>(null);
   const syncOffsetRef = useRef<number>(syncOffsetMs);
@@ -131,7 +134,7 @@ export default function VideoSyncPlayer({
         }
       },
     };
-  }, [localVideoUrl, ytVideoId, videoHandleRef]);
+  }, [localVideoUrl, ytVideoId, videoHandleRef, htmlVideoRef]);
 
   // Lazy-load YouTube IFrame API only when a YouTube URL is active
   useEffect(() => {

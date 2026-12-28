@@ -5,6 +5,8 @@ import React, { useEffect, useRef, useState } from 'react';
 interface AlphaTabViewProps {
   musicXml: string;
   playheadMs: number;
+  syncOffsetMs?: number;
+  videoRef?: React.RefObject<HTMLVideoElement | null>;
   onSeekMs?: (ms: number) => void;
 }
 
@@ -12,6 +14,8 @@ interface AlphaTabApiLike {
   load: (data: string | Uint8Array) => boolean;
   render: () => void;
   destroy: () => void;
+  timePosition: number;
+  masterVolume: number;
   beatMouseDown?: {
     on: (cb: (beat: { absolutePlaybackStart?: number }) => void) => void;
   };
@@ -20,19 +24,28 @@ interface AlphaTabApiLike {
   };
 }
 
-export default function AlphaTabView({ musicXml }: AlphaTabViewProps) {
+export default function AlphaTabView({
+  musicXml,
+  playheadMs,
+  syncOffsetMs = 0,
+  videoRef,
+}: AlphaTabViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const apiRef = useRef<AlphaTabApiLike | null>(null);
+  const syncOffsetRef = useRef<number>(syncOffsetMs);
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
   const [errorNote, setErrorNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    syncOffsetRef.current = syncOffsetMs;
+  }, [syncOffsetMs]);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     let cancelled = false;
-    setStatus('loading');
-    setErrorNote(null);
 
     const mountAlphaTab = async () => {
       try {
@@ -53,9 +66,17 @@ export default function AlphaTabView({ musicXml }: AlphaTabViewProps) {
             staveProfile: alphaTab.StaveProfile.Tab,
           },
           player: {
-            enablePlayer: false,
+            enablePlayer: true,
+            enableCursor: true,
+            enableAnimatedBeatCursor: true,
+            soundFont: '/static-transcriber/soundfont/sonivox.sf2',
+            scrollMode: alphaTab.ScrollMode.Continuous,
+            scrollElement: scrollContainerRef.current ?? undefined,
           },
         }) as unknown as AlphaTabApiLike;
+
+        // Keep internal synth muted so playback never doubles over the video track
+        api.masterVolume = 0;
 
         api.error?.on((err) => {
           if (!cancelled) {
@@ -69,6 +90,7 @@ export default function AlphaTabView({ musicXml }: AlphaTabViewProps) {
         const loaded = api.load(encoder.encode(musicXml));
         if (loaded) {
           setStatus('ready');
+          setErrorNote(null);
         } else {
           setStatus('fallback');
         }
@@ -90,6 +112,38 @@ export default function AlphaTabView({ musicXml }: AlphaTabViewProps) {
     };
   }, [musicXml]);
 
+  // Lock alphaTab cursor & continuous auto-scroll directly to the HTML5 <video> clock
+  useEffect(() => {
+    let rafId = 0;
+    const syncCursor = () => {
+      const video = videoRef?.current;
+      const api = apiRef.current;
+      if (video && !video.paused && api) {
+        try {
+          api.timePosition = Math.max(0, video.currentTime * 1000 + syncOffsetRef.current);
+        } catch {
+          // ignore if player isn't initialized yet
+        }
+      }
+      rafId = window.requestAnimationFrame(syncCursor);
+    };
+    rafId = window.requestAnimationFrame(syncCursor);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [videoRef]);
+
+  // Keep cursor updated when driven by the audio clock while paused/without local video
+  useEffect(() => {
+    const video = videoRef?.current;
+    if (video && !video.paused) return;
+    if (apiRef.current && playheadMs > 0) {
+      try {
+        apiRef.current.timePosition = Math.max(0, playheadMs);
+      } catch {
+        // ignore if player isn't ready
+      }
+    }
+  }, [playheadMs, videoRef]);
+
   return (
     <div className="bg-[#0b0813]/95 border border-cyan-500/20 rounded-xl overflow-hidden shadow-xl">
       <div className="px-4 py-2 border-b border-cyan-500/15 flex items-center justify-between text-[10px] font-mono">
@@ -100,7 +154,7 @@ export default function AlphaTabView({ musicXml }: AlphaTabViewProps) {
           {status === 'loading'
             ? 'Rendering MusicXML...'
             : status === 'ready'
-            ? 'Live Sync Ready'
+            ? 'Cursor Sync & Auto-Scroll Active'
             : 'Fallback Mode'}
         </span>
       </div>
@@ -111,8 +165,11 @@ export default function AlphaTabView({ musicXml }: AlphaTabViewProps) {
         </div>
       )}
 
-      {/* High-contrast white sheet surface so Bravura tab glyphs stay crisp */}
-      <div className="bg-slate-50 text-slate-900 min-h-[210px] max-h-[380px] overflow-y-auto p-2">
+      {/* High-contrast white sheet surface with dedicated scrollElement for alphaTab auto-scroll */}
+      <div
+        ref={scrollContainerRef}
+        className="bg-slate-50 text-slate-900 min-h-[210px] max-h-[380px] overflow-y-auto p-2 relative"
+      >
         <div ref={containerRef} className="w-full" />
       </div>
     </div>

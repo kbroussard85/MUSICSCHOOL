@@ -55,11 +55,22 @@ export interface ScoreMeasure {
   events: ScoreEvent[];
 }
 
+export interface TabReferenceInfo {
+  query: string;
+  source: string;
+  matchedTitle: string;
+  matchedArtist?: string;
+  referenceUrl?: string;
+  trackCount?: number;
+  tracks?: string[];
+}
+
 export interface TranscriptionScorePayload {
   title: string;
   syncOffsetMs: number;
   tuning: string[]; // 6 entries low -> high: ["E2","A2","D3","G3","B3","E4"]
   neckCalibration?: NeckCalibration | null;
+  referenceInfo?: TabReferenceInfo | null;
   measures: ScoreMeasure[];
 }
 

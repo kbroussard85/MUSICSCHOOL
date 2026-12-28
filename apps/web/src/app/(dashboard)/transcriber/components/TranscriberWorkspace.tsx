@@ -72,10 +72,12 @@ export default function TranscriberWorkspace({
   const [trainerTargetPct, setTrainerTargetPct] = useState<number>(100);
   const [syncOffsetMs, setSyncOffsetMs] = useState<number>(0);
 
-  // Media & Calibration
+  // Media, Pipeline Options & Calibration
   const [youtubeUrl, setYoutubeUrl] = useState<string | null>(null);
   const [localVideoFile, setLocalVideoFile] = useState<File | null>(null);
   const [localVideoUrl, setLocalVideoUrl] = useState<string | null>(null);
+  const [isolateGuitar, setIsolateGuitar] = useState<boolean>(true);
+  const [songReference, setSongReference] = useState<string>('');
   const [calibrating, setCalibrating] = useState<boolean>(false);
   const [neckCalibration, setNeckCalibration] = useState<NeckCalibration | null>(
     sampleScore.neckCalibration ?? null
@@ -93,10 +95,12 @@ export default function TranscriberWorkspace({
   const [newJobOpen, setNewJobOpen] = useState<boolean>(false);
   const [jobTitle, setJobTitle] = useState<string>('');
   const [jobYoutubeUrl, setJobYoutubeUrl] = useState<string>('');
+  const [jobSongReference, setJobSongReference] = useState<string>('');
   const [saving, setSaving] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const clockDisplayRef = useRef<HTMLSpanElement>(null);
+  const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
   const videoHandleRef = useRef<VideoSyncHandle>({
     getTimeMs: () => 0,
     seekMs: () => {},
@@ -172,8 +176,8 @@ export default function TranscriberWorkspace({
           setLoopStartIdx(0);
           setLoopEndIdx(Math.max(0, resultScore.measures.length - 1));
           showToast('Local transcription complete — loaded into tab studio!');
-        } else if (data.status === 'FAILED') {
-          showToast(data.error || 'Worker transcription failed — check Terminal 1 logs.');
+        } else if (data.status === 'FAILED' || data.status === 'error') {
+          showToast(data.error?.split('\n')[0] || 'Worker transcription failed — check Terminal 1 logs.');
         }
       } catch {
         if (!cancelled) {
@@ -208,6 +212,10 @@ export default function TranscriberWorkspace({
       const formData = new FormData();
       formData.append('file', localVideoFile);
       formData.append('title', localVideoFile.name.replace(/\.[^/.]+$/, '') || 'Local Video Study');
+      formData.append('isolateGuitar', String(isolateGuitar));
+      if (songReference.trim()) {
+        formData.append('songReference', songReference.trim());
+      }
       if (neckCalibration) {
         formData.append('neckCalibration', JSON.stringify(neckCalibration));
       }
@@ -466,6 +474,8 @@ export default function TranscriberWorkspace({
           sourceType: jobYoutubeUrl.trim() ? 'youtube' : 'sample',
           sourceUrl: jobYoutubeUrl.trim() || null,
           neckCalibration,
+          isolateGuitar,
+          songReference: jobSongReference.trim() || null,
           dispatchWorker: Boolean(jobYoutubeUrl.trim()),
         }),
       });
@@ -475,9 +485,11 @@ export default function TranscriberWorkspace({
       setSavedScores((prev) => [created, ...prev]);
       setActiveRecordId(created.id);
       if (jobYoutubeUrl.trim()) setYoutubeUrl(jobYoutubeUrl.trim());
+      if (jobSongReference.trim()) setSongReference(jobSongReference.trim());
       setNewJobOpen(false);
       setJobTitle('');
       setJobYoutubeUrl('');
+      setJobSongReference('');
       showToast(
         json.workerNote ||
           (json.workerDispatched
@@ -602,10 +614,50 @@ export default function TranscriberWorkspace({
               setWorkerJob(null);
             }}
             videoHandleRef={videoHandleRef}
+            videoElementRef={htmlVideoRef}
           />
 
-          {/* Calibration, Local Upload & Video Sync Offset Bar */}
+          {/* Calibration, Guitar Isolation, Tab Reference & Sync Offset Bar */}
           <div className="bg-[#0b0813]/95 border border-cyan-500/20 rounded-xl p-3.5 space-y-3 text-[10px] font-mono">
+            {/* Stem Isolation Mode + Optional Song Reference */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setIsolateGuitar(true)}
+                className={`px-2.5 py-1.5 border text-left uppercase font-bold cursor-pointer ${
+                  isolateGuitar
+                    ? 'border-cyan-400 bg-cyan-500/15 text-cyan-200'
+                    : 'border-slate-700 bg-[#06040a] text-slate-400 hover:text-white'
+                }`}
+              >
+                Full Mix (Demucs 6-Stem)
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsolateGuitar(false)}
+                className={`px-2.5 py-1.5 border text-left uppercase font-bold cursor-pointer ${
+                  !isolateGuitar
+                    ? 'border-pink-500 bg-pink-500/20 text-pink-200'
+                    : 'border-slate-700 bg-[#06040a] text-slate-400 hover:text-white'
+                }`}
+              >
+                Isolated Guitar (Fast Mode)
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[9px] uppercase tracking-wider text-slate-400 mb-1">
+                Song / Artist (Optional Web Tab Reference)
+              </label>
+              <input
+                type="text"
+                value={songReference}
+                onChange={(e) => setSongReference(e.target.value)}
+                placeholder="e.g., Slipknot! - Grateful Dead"
+                className="w-full bg-[#06040a] border border-slate-700 px-2.5 py-1.5 text-[11px] text-white placeholder-slate-500"
+              />
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -678,7 +730,7 @@ export default function TranscriberWorkspace({
                 <div className="flex items-center justify-between text-[10px]">
                   <span
                     className={
-                      workerJob.status === 'FAILED'
+                      workerJob.status === 'FAILED' || workerJob.status === 'error'
                         ? 'text-rose-400 font-bold'
                         : workerJob.status === 'READY'
                         ? 'text-emerald-400 font-bold'
@@ -692,7 +744,7 @@ export default function TranscriberWorkspace({
                 <div className="h-1.5 w-full bg-[#06040a] rounded overflow-hidden border border-slate-800">
                   <div
                     className={`h-full transition-all duration-300 ${
-                      workerJob.status === 'FAILED'
+                      workerJob.status === 'FAILED' || workerJob.status === 'error'
                         ? 'bg-rose-500'
                         : workerJob.status === 'READY'
                         ? 'bg-emerald-400'
@@ -702,7 +754,9 @@ export default function TranscriberWorkspace({
                   />
                 </div>
                 {workerJob.error && (
-                  <p className="text-[10px] text-rose-300 break-words">{workerJob.error}</p>
+                  <pre className="text-[10px] text-rose-300 whitespace-pre-wrap break-words max-h-32 overflow-y-auto bg-[#06040a] p-2 rounded border border-rose-500/30">
+                    {workerJob.error}
+                  </pre>
                 )}
               </div>
             )}
@@ -772,7 +826,29 @@ export default function TranscriberWorkspace({
               <AlphaTabView
                 musicXml={musicXml}
                 playheadMs={playheadMs}
+                syncOffsetMs={syncOffsetMs}
+                videoRef={htmlVideoRef}
               />
+
+              {score.referenceInfo && (
+                <div className="px-3.5 py-2 rounded-xl bg-purple-500/10 border border-purple-500/30 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
+                  <span className="text-purple-200">
+                    Reference Prior ({score.referenceInfo.source}):{' '}
+                    <strong className="text-white">{score.referenceInfo.matchedTitle}</strong>
+                    {score.referenceInfo.matchedArtist ? ` — ${score.referenceInfo.matchedArtist}` : ''}
+                  </span>
+                  {score.referenceInfo.referenceUrl && (
+                    <a
+                      href={score.referenceInfo.referenceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-cyan-300 hover:underline uppercase font-bold"
+                    >
+                      Open Reference ↗
+                    </a>
+                  )}
+                </div>
+              )}
 
               <TabKeyboardEditor
                 measure={activeMeasure}
@@ -840,6 +916,18 @@ export default function TranscriberWorkspace({
                   value={jobYoutubeUrl}
                   onChange={(e) => setJobYoutubeUrl(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=..."
+                  className="w-full bg-[#06040a] border border-slate-700 px-3 py-2 text-xs text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[9px] font-mono uppercase tracking-widest text-slate-400 mb-1">
+                  Song / Artist (Web Tab Reference, optional)
+                </label>
+                <input
+                  type="text"
+                  value={jobSongReference}
+                  onChange={(e) => setJobSongReference(e.target.value)}
+                  placeholder="e.g., Slipknot! - Grateful Dead"
                   className="w-full bg-[#06040a] border border-slate-700 px-3 py-2 text-xs text-white"
                 />
               </div>
