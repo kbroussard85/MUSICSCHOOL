@@ -146,8 +146,18 @@ def ingest_media(source_url_or_path: str, work_dir: Path) -> Tuple[Path, Optiona
     return audio_wav, (video_mp4 if has_video and video_mp4.exists() else None)
 
 
-def isolate_guitar_stem(audio_wav: Path, work_dir: Path, device: str = "cpu") -> Path:
-    """Isolate the guitar stem using Demucs (htdemucs_6s); falls back to original WAV if absent."""
+def isolate_guitar_stem(
+    audio_wav: Path,
+    work_dir: Path,
+    device: str = "cpu",
+    isolate_guitar: bool = True,
+) -> Path:
+    """Isolate ONLY the guitar stem using Demucs 6-stem (htdemucs_6s).
+
+    When isolate_guitar=False (Fast Mode for already-isolated guitar tracks), skips Demucs.
+    """
+    if not isolate_guitar:
+        return audio_wav
     if not (_has_module("demucs") or shutil.which("demucs")):
         return audio_wav
 
@@ -169,6 +179,37 @@ def isolate_guitar_stem(audio_wav: Path, work_dir: Path, device: str = "cpu") ->
     if guitar_candidates:
         return guitar_candidates[0]
     return audio_wav
+
+
+def apply_guitar_bandpass(
+    wav_path: Path,
+    work_dir: Path,
+    low_hz: float = 80.0,
+    high_hz: float = 5000.0,
+) -> Path:
+    """Apply an 80 Hz - 5 kHz Butterworth bandpass filter to strip rumble and cymbal bleed."""
+    if not (_has_module("soundfile") and _has_module("scipy")):
+        return wav_path
+
+    import numpy as np  # type: ignore
+    import soundfile as sf  # type: ignore
+    from scipy.signal import butter, sosfiltfilt  # type: ignore
+
+    data, sr = sf.read(str(wav_path), always_2d=False)
+    nyquist = float(sr) * 0.5
+    low = max(10.0, min(low_hz, nyquist * 0.4))
+    high = min(high_hz, nyquist * 0.95)
+    if high <= low or len(data) < 32:
+        return wav_path
+
+    sos = butter(4, [low, high], btype="bandpass", fs=sr, output="sos")
+    filtered = sosfiltfilt(sos, data, axis=0)
+    filtered = np.clip(filtered, -1.0, 1.0).astype(np.float32)
+
+    out_path = work_dir / "guitar_bandpass.wav"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(out_path), filtered, sr)
+    return out_path
 
 
 def _extract_f0_and_onsets(guitar_wav: Path) -> Tuple[Optional[object], Optional[object], float, int]:

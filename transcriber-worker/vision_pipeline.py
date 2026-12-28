@@ -187,9 +187,10 @@ def analyze_video_at_onsets(
                 right_traj: List[Tuple[float, NeckPoint]] = []
                 fret_samples: List[Tuple[int, float]] = []
 
-                # Sample 3 frames around onset: -33ms, 0ms, +33ms
-                for offset in (-1, 0, 1):
-                    frame_idx = max(0, int(round(onset_sec * fps)) + offset)
+                # Sample every 5th frame (frame_idx % 5 == 0) around onset for CPU speed
+                for offset in (-5, 0, 5):
+                    raw_idx = max(0, int(round(onset_sec * fps)) + offset)
+                    frame_idx = (raw_idx // 5) * 5
 
                     if frame_idx in frame_cache:
                         res = frame_cache[frame_idx]
@@ -199,6 +200,14 @@ def analyze_video_at_onsets(
                         if not ok:
                             frame_cache[frame_idx] = None
                             continue
+                        h, w = frame.shape[:2]
+                        if w > 640:
+                            scale = 640.0 / float(w)
+                            frame = cv2.resize(
+                                frame,
+                                (640, max(1, int(round(h * scale)))),
+                                interpolation=cv2.INTER_AREA,
+                            )
                         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
                         res = landmarker.detect(mp_image)

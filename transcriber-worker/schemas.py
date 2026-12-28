@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List, Literal, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple
 from pydantic import BaseModel, Field
 
 TechniqueTag = Literal[
@@ -17,7 +17,7 @@ TechniqueTag = Literal[
 ]
 
 DurationValue = Literal[1, 2, 4, 8, 16, 32]
-JobStatus = Literal["QUEUED", "PROCESSING", "READY", "FAILED"]
+JobStatus = Literal["QUEUED", "PROCESSING", "READY", "FAILED", "error"]
 
 
 class NeckPoint(BaseModel):
@@ -68,6 +68,7 @@ class TranscriptionScorePayload(BaseModel):
         default_factory=lambda: ["E2", "A2", "D3", "G3", "B3", "E4"]
     )
     neckCalibration: Optional[NeckCalibration] = None
+    referenceInfo: Optional[Dict[str, Any]] = None
     measures: List[ScoreMeasure] = Field(default_factory=list)
 
 
@@ -81,6 +82,8 @@ class TranscribeRequest(BaseModel):
     tuning: List[str] = Field(
         default_factory=lambda: ["E2", "A2", "D3", "G3", "B3", "E4"]
     )
+    isolateGuitar: bool = True
+    songReference: Optional[str] = None
     webhookUrl: Optional[str] = None
     callbackToken: Optional[str] = None
 

@@ -76,7 +76,34 @@ def main() -> None:
     xml_out = score_to_musicxml(score)
     ET.fromstring(xml_out.split("\n", 2)[2])  # Parse XML root after DOCTYPE
     assert "<sign>TAB</sign>" in xml_out and "<bend-alter>" in xml_out
-    print("PASS: vision fret projection, bend/vibrato/legato/tap/sweep rules, DP solver, MusicXML export")
+
+    # 6. 80 Hz - 5 kHz bandpass filter test on synthetic mixed WAV
+    import tempfile
+    from pathlib import Path
+    import numpy as np
+    import soundfile as sf
+    from audio_pipeline import apply_guitar_bandpass
+
+    sr = 44100
+    t = np.linspace(0.0, 0.5, int(sr * 0.5), endpoint=False)
+    rumble = 0.5 * np.sin(2.0 * np.pi * 40.0 * t)
+    guitar_tone = 0.5 * np.sin(2.0 * np.pi * 440.0 * t)
+    hiss = 0.5 * np.sin(2.0 * np.pi * 9000.0 * t)
+    mixed = (rumble + guitar_tone + hiss).astype(np.float32) * 0.3
+
+    with tempfile.TemporaryDirectory() as tmp:
+        in_wav = Path(tmp) / "mixed.wav"
+        sf.write(str(in_wav), mixed, sr)
+        out_wav = apply_guitar_bandpass(in_wav, Path(tmp), low_hz=80.0, high_hz=5000.0)
+        filt, _ = sf.read(str(out_wav))
+        spec = np.abs(np.fft.rfft(filt))
+        freqs = np.fft.rfftfreq(len(filt), 1.0 / sr)
+        amp_40 = float(spec[np.argmin(np.abs(freqs - 40.0))])
+        amp_440 = float(spec[np.argmin(np.abs(freqs - 440.0))])
+        amp_9000 = float(spec[np.argmin(np.abs(freqs - 9000.0))])
+        assert amp_440 > amp_40 * 5.0 and amp_440 > amp_9000 * 5.0, (amp_40, amp_440, amp_9000)
+
+    print("PASS: vision fret projection, bend/vibrato/legato/tap/sweep rules, DP solver, bandpass filter, MusicXML export")
 
 
 if __name__ == "__main__":
